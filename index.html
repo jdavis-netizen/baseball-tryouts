@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Granite Hills Baseball Tryouts</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+        }
+        header {
+            background: #16213e;
+            padding: 16px 20px;
+            text-align: center;
+            border-bottom: 3px solid #c8102e;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        header h1 {
+            font-size: 1.3rem;
+            color: #fff;
+            letter-spacing: 1px;
+        }
+        header p {
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: 4px;
+        }
+        .online-badge {
+            display: inline-block;
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-top: 6px;
+            font-weight: 600;
+        }
+        .online-badge.online { background: #2ecc71; color: #000; }
+        .online-badge.offline { background: #e74c3c; color: #fff; }
+
+        .search-bar {
+            padding: 12px 20px;
+            background: #16213e;
+            position: sticky;
+            top: 95px;
+            z-index: 99;
+        }
+        .search-bar input {
+            width: 100%;
+            padding: 12px 16px;
+            border-radius: 10px;
+            border: 2px solid #333;
+            background: #0f3460;
+            color: #fff;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .search-bar input:focus { border-color: #c8102e; }
+        .search-bar input::placeholder { color: #667; }
+
+        .player-list {
+            padding: 8px 12px 100px;
+        }
+        .player-card {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 14px 18px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.15s;
+            border: 2px solid transparent;
+        }
+        .player-card:active { transform: scale(0.98); }
+        .player-card.completed {
+            border-color: #2ecc71;
+            background: #162e1e;
+        }
+        .player-card.partial {
+            border-color: #f39c12;
+            background: #2e2a16;
+        }
+        .player-name {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+        .player-number {
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: 2px;
+        }
+        .player-status {
+            font-size: 0.75rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        .status-empty { background: #333; color: #888; }
+        .status-partial { background: #f39c12; color: #000; }
+        .status-done { background: #2ecc71; color: #000; }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 200;
+            justify-content: center;
+            align-items: flex-end;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: #16213e;
+            width: 100%;
+            max-width: 500px;
+            border-radius: 20px 20px 0 0;
+            padding: 24px 20px 40px;
+            animation: slideUp 0.25s ease-out;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        .modal h2 {
+            font-size: 1.3rem;
+            margin-bottom: 20px;
+            text-align: center;
+            color: #fff;
+        }
+        .modal .field {
+            margin-bottom: 16px;
+        }
+        .modal label {
+            display: block;
+            font-size: 0.85rem;
+            color: #aaa;
+            margin-bottom: 6px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .modal input {
+            width: 100%;
+            padding: 14px 16px;
+            border-radius: 10px;
+            border: 2px solid #333;
+            background: #0f3460;
+            color: #fff;
+            font-size: 1.1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .modal input:focus { border-color: #c8102e; }
+        .height-row {
+            display: flex;
+            gap: 10px;
+        }
+        .height-row input { flex: 1; }
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 24px;
+        }
+        .btn {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.15s;
+        }
+        .btn:active { opacity: 0.8; }
+        .btn-save { background: #c8102e; color: #fff; }
+        .btn-cancel { background: #333; color: #ccc; }
+        .btn-clear { background: #e74c3c; color: #fff; font-size: 0.85rem; }
+
+        /* Settings panel */
+        .settings-bar {
+            padding: 12px 20px;
+            background: #0f3460;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .settings-bar label { font-size: 0.85rem; color: #aaa; white-space: nowrap; }
+        .settings-bar input {
+            flex: 1;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            background: #16213e;
+            color: #fff;
+            font-size: 0.85rem;
+            outline: none;
+        }
+        .settings-bar button {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: none;
+            background: #2ecc71;
+            color: #000;
+            font-weight: 700;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .sync-status {
+            text-align: center;
+            padding: 6px;
+            font-size: 0.75rem;
+        }
+        .sync-status.success { color: #2ecc71; }
+        .sync-status.error { color: #e74c3c; }
+        .sync-status.syncing { color: #f39c12; }
+
+        /* Counter bar */
+        .counter-bar {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            padding: 8px;
+            background: #0f3460;
+            font-size: 0.8rem;
+            color: #aaa;
+        }
+        .counter-bar span { font-weight: 700; color: #fff; }
+
+        /* Sync All button */
+        .sync-all-bar {
+            padding: 10px 20px;
+            background: #0f3460;
+            text-align: center;
+        }
+        .sync-all-btn {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            background: #2ecc71;
+            color: #000;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .sync-all-btn:active { opacity: 0.8; }
+        .pending-count {
+            font-size: 0.75rem;
+            color: #f39c12;
+            margin-top: 4px;
+        }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>GRANITE HILLS BASEBALL TRYOUTS</h1>
+        <p id="dateDisplay"></p>
+        <div id="onlineBadge" class="online-badge online">ONLINE</div>
+    </header>
+
+    <div class="settings-bar">
+        <label>Script URL:</label>
+        <input type="text" id="scriptUrl" placeholder="Paste your Google Apps Script URL here">
+        <button onclick="saveScriptUrl()">Save</button>
+    </div>
+    <div id="syncStatus" class="sync-status"></div>
+
+    <div class="counter-bar">
+        Completed: <span id="completedCount">0</span> / <span id="totalCount">30</span>
+        &nbsp;&bull;&nbsp; Remaining: <span id="remainingCount">30</span>
+    </div>
+
+    <div class="sync-all-bar">
+        <button class="sync-all-btn" onclick="syncAll()">⬆ Sync All to Google Sheet</button>
+        <div id="pendingCount" class="pending-count"></div>
+    </div>
+
+    <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="Search player name..." autocomplete="off">
+    </div>
+
+    <div class="player-list" id="playerList"></div>
+
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <h2 id="modalName"></h2>
+            <div class="field">
+                <label>Height</label>
+                <div class="height-row">
+                    <input type="number" id="heightFeet" placeholder="Feet" min="3" max="7" inputmode="numeric">
+                    <input type="number" id="heightInches" placeholder="Inches" min="0" max="11" inputmode="numeric">
+                </div>
+            </div>
+            <div class="field">
+                <label>Weight (lbs)</label>
+                <input type="number" id="weight" placeholder="e.g. 165" inputmode="numeric">
+            </div>
+            <div class="field">
+                <label>60 Yard Dash (seconds)</label>
+                <input type="text" id="dash" placeholder="e.g. 7.8" inputmode="decimal">
+            </div>
+            <div class="btn-row">
+                <button class="btn btn-cancel" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-save" onclick="savePlayer()">Save</button>
+            </div>
+            <div class="btn-row">
+                <button class="btn btn-clear" onclick="clearPlayer()">Clear Data</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const PLAYERS = [
+            { first: "Scott", last: "Russell" },
+            { first: "Jacob", last: "Ervin" },
+            { first: "Stevie", last: "Calderon" },
+            { first: "Anthony", last: "Miotti" },
+            { first: "Skyler", last: "Martzall" },
+            { first: "Preston", last: "Hendry" },
+            { first: "Calvin", last: "Jones" },
+            { first: "Noah", last: "Vaughn" },
+            { first: "Brock", last: "Sprecco" },
+            { first: "Eurijah", last: "Schutza" },
+            { first: "Brodey", last: "Vicars" },
+            { first: "Hoss", last: "Harper" },
+            { first: "Weston", last: "Pace" },
+            { first: "Colton", last: "Windham" },
+            { first: "Jesse", last: "Maddox" },
+            { first: "Jaden", last: "Macias" },
+            { first: "Maddox", last: "Baird" },
+            { first: "KB", last: "Rempel" },
+            { first: "Kash", last: "Calderon" },
+            { first: "Bradley", last: "Bliss" },
+            { first: "Luke", last: "Schutza" },
+            { first: "Kyle", last: "Ibarra" },
+            { first: "Reed", last: "Rader" },
+            { first: "Jace", last: "Pepin" },
+            { first: "Brady", last: "O'Quinn" },
+            { first: "Ryne", last: "Lough" },
+            { first: "Chase", last: "Adler" },
+            { first: "Eli", last: "Jordan" },
+            { first: "Ezra", last: "Jordan" },
+            { first: "Christian", last: "Slayton" }
+        ];
+
+        let playerData = {};
+        let currentPlayerIndex = null;
+        let pendingSync = []; // Queue of player indexes that failed to sync
+
+        // Load saved data
+        function loadData() {
+            const saved = localStorage.getItem('tryoutData');
+            if (saved) playerData = JSON.parse(saved);
+            const savedUrl = localStorage.getItem('scriptUrl');
+            if (savedUrl) document.getElementById('scriptUrl').value = savedUrl;
+            const savedPending = localStorage.getItem('pendingSync');
+            if (savedPending) pendingSync = JSON.parse(savedPending);
+            updatePendingDisplay();
+        }
+
+        function saveData() {
+            localStorage.setItem('tryoutData', JSON.stringify(playerData));
+        }
+
+        function savePending() {
+            localStorage.setItem('pendingSync', JSON.stringify(pendingSync));
+            updatePendingDisplay();
+        }
+
+        function updatePendingDisplay() {
+            const el = document.getElementById('pendingCount');
+            if (pendingSync.length > 0) {
+                el.textContent = pendingSync.length + ' player(s) waiting to sync';
+            } else {
+                el.textContent = '';
+            }
+        }
+
+        function saveScriptUrl() {
+            const url = document.getElementById('scriptUrl').value.trim();
+            localStorage.setItem('scriptUrl', url);
+            showStatus('URL saved!', 'success');
+        }
+
+        function showStatus(msg, type) {
+            const el = document.getElementById('syncStatus');
+            el.textContent = msg;
+            el.className = 'sync-status ' + type;
+            if (type !== 'syncing') setTimeout(() => el.textContent = '', 3000);
+        }
+
+        // Online/Offline detection
+        function updateOnlineStatus() {
+            const badge = document.getElementById('onlineBadge');
+            if (navigator.onLine) {
+                badge.textContent = 'ONLINE';
+                badge.className = 'online-badge online';
+            } else {
+                badge.textContent = 'OFFLINE — data saves locally';
+                badge.className = 'online-badge offline';
+            }
+        }
+        window.addEventListener('online', updateOnlineStatus);
+        window.addEventListener('offline', updateOnlineStatus);
+
+        function getPlayerKey(i) {
+            return PLAYERS[i].first + '_' + PLAYERS[i].last;
+        }
+
+        function getPlayerStatus(i) {
+            const key = getPlayerKey(i);
+            const d = playerData[key];
+            if (!d) return 'empty';
+            const fields = [d.heightFeet, d.heightInches, d.weight, d.dash];
+            const filled = fields.filter(f => f !== undefined && f !== '' && f !== null).length;
+            if (filled === 0) return 'empty';
+            if (filled === 4) return 'done';
+            return 'partial';
+        }
+
+        function updateCounts() {
+            let completed = 0;
+            PLAYERS.forEach((_, i) => {
+                if (getPlayerStatus(i) === 'done') completed++;
+            });
+            document.getElementById('completedCount').textContent = completed;
+            document.getElementById('totalCount').textContent = PLAYERS.length;
+            document.getElementById('remainingCount').textContent = PLAYERS.length - completed;
+        }
+
+        function renderPlayers(filter = '') {
+            const list = document.getElementById('playerList');
+            list.innerHTML = '';
+            const lowerFilter = filter.toLowerCase();
+
+            PLAYERS.forEach((p, i) => {
+                const fullName = p.first + ' ' + p.last;
+                if (lowerFilter && !fullName.toLowerCase().includes(lowerFilter)) return;
+
+                const status = getPlayerStatus(i);
+                const card = document.createElement('div');
+                card.className = 'player-card' + (status === 'done' ? ' completed' : status === 'partial' ? ' partial' : '');
+                card.onclick = () => openModal(i);
+
+                const statusLabel = status === 'done' ? 'Done' : status === 'partial' ? 'Partial' : 'Not Started';
+                const statusClass = status === 'done' ? 'status-done' : status === 'partial' ? 'status-partial' : 'status-empty';
+
+                const d = playerData[getPlayerKey(i)];
+                let detail = '';
+                if (d) {
+                    const parts = [];
+                    if (d.heightFeet || d.heightInches) parts.push((d.heightFeet || '?') + "'" + (d.heightInches || '0') + '"');
+                    if (d.weight) parts.push(d.weight + ' lbs');
+                    if (d.dash) parts.push(d.dash + 's');
+                    detail = parts.join(' · ');
+                }
+
+                card.innerHTML = `
+                    <div>
+                        <div class="player-name">${fullName}</div>
+                        <div class="player-number">#${i + 1}${detail ? ' · ' + detail : ''}</div>
+                    </div>
+                    <div class="player-status ${statusClass}">${statusLabel}</div>
+                `;
+                list.appendChild(card);
+            });
+
+            updateCounts();
+        }
+
+        function openModal(index) {
+            currentPlayerIndex = index;
+            const p = PLAYERS[index];
+            const key = getPlayerKey(index);
+            const d = playerData[key] || {};
+
+            document.getElementById('modalName').textContent = p.first + ' ' + p.last;
+            document.getElementById('heightFeet').value = d.heightFeet || '';
+            document.getElementById('heightInches').value = d.heightInches || '';
+            document.getElementById('weight').value = d.weight || '';
+            document.getElementById('dash').value = d.dash || '';
+
+            document.getElementById('modalOverlay').classList.add('active');
+            setTimeout(() => document.getElementById('heightFeet').focus(), 300);
+        }
+
+        function closeModal() {
+            document.getElementById('modalOverlay').classList.remove('active');
+            currentPlayerIndex = null;
+        }
+
+        function savePlayer() {
+            const i = currentPlayerIndex;
+            if (i === null) return;
+
+            const key = getPlayerKey(i);
+            const heightFeet = document.getElementById('heightFeet').value.trim();
+            const heightInches = document.getElementById('heightInches').value.trim();
+            const weight = document.getElementById('weight').value.trim();
+            const dash = document.getElementById('dash').value.trim();
+
+            playerData[key] = { heightFeet, heightInches, weight, dash };
+            saveData();
+            closeModal();
+            renderPlayers(document.getElementById('searchInput').value);
+
+            // Try to sync — if it fails, queue it
+            syncToSheet(i);
+        }
+
+        function clearPlayer() {
+            const i = currentPlayerIndex;
+            if (i === null) return;
+            if (!confirm('Clear all data for this player?')) return;
+
+            const key = getPlayerKey(i);
+            delete playerData[key];
+            saveData();
+            closeModal();
+            renderPlayers(document.getElementById('searchInput').value);
+
+            syncToSheet(i, true);
+        }
+
+        function buildPayload(playerIndex, clearing) {
+            const p = PLAYERS[playerIndex];
+            const key = getPlayerKey(playerIndex);
+            const d = clearing ? {} : (playerData[key] || {});
+
+            const height = (d.heightFeet && d.heightInches !== undefined)
+                ? d.heightFeet + "'" + (d.heightInches || '0') + '"'
+                : '';
+
+            return {
+                row: playerIndex + 2,
+                firstName: p.first,
+                lastName: p.last,
+                height: height,
+                weight: d.weight || '',
+                dash: d.dash || ''
+            };
+        }
+
+        function syncToSheet(playerIndex, clearing = false) {
+            const url = document.getElementById('scriptUrl').value.trim();
+            if (!url) {
+                // No URL set — queue for later
+                addToPending(playerIndex);
+                return;
+            }
+
+            const payload = buildPayload(playerIndex, clearing);
+            showStatus('Syncing...', 'syncing');
+
+            fetch(url, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            .then(() => {
+                showStatus('Synced!', 'success');
+                // Remove from pending if it was there
+                removeFromPending(playerIndex);
+            })
+            .catch(err => {
+                showStatus('No signal — saved locally, sync later', 'error');
+                addToPending(playerIndex);
+                console.error(err);
+            });
+        }
+
+        function addToPending(index) {
+            if (!pendingSync.includes(index)) {
+                pendingSync.push(index);
+                savePending();
+            }
+        }
+
+        function removeFromPending(index) {
+            pendingSync = pendingSync.filter(i => i !== index);
+            savePending();
+        }
+
+        // Sync ALL players at once
+        function syncAll() {
+            const url = document.getElementById('scriptUrl').value.trim();
+            if (!url) { showStatus('Set your Script URL first!', 'error'); return; }
+
+            showStatus('Syncing all players...', 'syncing');
+            let synced = 0;
+            let failed = 0;
+            const total = PLAYERS.length;
+
+            PLAYERS.forEach((p, i) => {
+                const key = getPlayerKey(i);
+                const d = playerData[key];
+                // Only sync players that have data
+                if (!d) {
+                    synced++;
+                    if (synced + failed === total) finishSyncAll(synced, failed);
+                    return;
+                }
+
+                const payload = buildPayload(i, false);
+
+                setTimeout(() => {
+                    fetch(url, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    }).then(() => {
+                        synced++;
+                        removeFromPending(i);
+                        if (synced + failed === total) finishSyncAll(synced, failed);
+                    }).catch(() => {
+                        failed++;
+                        addToPending(i);
+                        if (synced + failed === total) finishSyncAll(synced, failed);
+                    });
+                }, i * 200); // stagger to avoid rate limits
+            });
+        }
+
+        function finishSyncAll(synced, failed) {
+            if (failed > 0) {
+                showStatus('Synced with ' + failed + ' failed — try again later', 'error');
+            } else {
+                showStatus('All data synced to Google Sheet!', 'success');
+                pendingSync = [];
+                savePending();
+            }
+        }
+
+        // Init
+        document.getElementById('dateDisplay').textContent = new Date().toLocaleDateString('en-US', {
+            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+        });
+
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            renderPlayers(e.target.value);
+        });
+
+        document.getElementById('modalOverlay').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('modalOverlay')) closeModal();
+        });
+
+        loadData();
+        renderPlayers();
+        updateOnlineStatus();
+    </script>
+</body>
+</html>
