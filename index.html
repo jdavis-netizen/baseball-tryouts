@@ -258,6 +258,39 @@
             margin-top: 4px;
         }
 
+        /* Add Player button */
+        .search-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .search-row input { flex: 1; }
+        .add-player-btn {
+            padding: 12px 16px;
+            border-radius: 10px;
+            border: 2px solid #c8102e;
+            background: #c8102e;
+            color: #fff;
+            font-size: 1.4rem;
+            font-weight: 700;
+            cursor: pointer;
+            line-height: 1;
+            white-space: nowrap;
+        }
+        .add-player-btn:active { opacity: 0.8; }
+
+        /* Add Player modal */
+        .add-modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 300;
+            justify-content: center;
+            align-items: flex-end;
+        }
+        .add-modal-overlay.active { display: flex; }
+
         .hidden { display: none; }
     </style>
 </head>
@@ -286,7 +319,10 @@
     </div>
 
     <div class="search-bar">
-        <input type="text" id="searchInput" placeholder="Search player name..." autocomplete="off">
+        <div class="search-row">
+            <input type="text" id="searchInput" placeholder="Search player name..." autocomplete="off">
+            <button class="add-player-btn" onclick="openAddModal()">+</button>
+        </div>
     </div>
 
     <div class="player-list" id="playerList"></div>
@@ -319,8 +355,26 @@
         </div>
     </div>
 
+    <div class="add-modal-overlay" id="addModalOverlay">
+        <div class="modal">
+            <h2>Add New Player</h2>
+            <div class="field">
+                <label>First Name</label>
+                <input type="text" id="addFirstName" placeholder="First name" autocomplete="off">
+            </div>
+            <div class="field">
+                <label>Last Name</label>
+                <input type="text" id="addLastName" placeholder="Last name" autocomplete="off">
+            </div>
+            <div class="btn-row">
+                <button class="btn btn-cancel" onclick="closeAddModal()">Cancel</button>
+                <button class="btn btn-save" onclick="addNewPlayer()">Add Player</button>
+            </div>
+        </div>
+    </div>
+
     <script>
-        const PLAYERS = [
+        let PLAYERS = [
             { first: "Scott", last: "Russell" },
             { first: "Jacob", last: "Ervin" },
             { first: "Stevie", last: "Calderon" },
@@ -357,8 +411,60 @@
         let currentPlayerIndex = null;
         let pendingSync = []; // Queue of player indexes that failed to sync
 
+        // Load added players from localStorage and merge into PLAYERS
+        function loadAddedPlayers() {
+            const saved = localStorage.getItem('addedPlayers');
+            if (saved) {
+                const added = JSON.parse(saved);
+                added.forEach(p => {
+                    // Avoid duplicates on reload
+                    const exists = PLAYERS.some(existing => existing.first === p.first && existing.last === p.last);
+                    if (!exists) PLAYERS.push(p);
+                });
+            }
+        }
+
+        function saveAddedPlayers() {
+            // Store only the players beyond the original 30
+            const added = PLAYERS.slice(30);
+            localStorage.setItem('addedPlayers', JSON.stringify(added));
+        }
+
+        // Add Player modal functions
+        function openAddModal() {
+            document.getElementById('addFirstName').value = '';
+            document.getElementById('addLastName').value = '';
+            document.getElementById('addModalOverlay').classList.add('active');
+            setTimeout(() => document.getElementById('addFirstName').focus(), 300);
+        }
+
+        function closeAddModal() {
+            document.getElementById('addModalOverlay').classList.remove('active');
+        }
+
+        function addNewPlayer() {
+            const first = document.getElementById('addFirstName').value.trim();
+            const last = document.getElementById('addLastName').value.trim();
+            if (!first || !last) {
+                alert('Please enter both first and last name.');
+                return;
+            }
+            // Check for duplicate
+            const exists = PLAYERS.some(p => p.first.toLowerCase() === first.toLowerCase() && p.last.toLowerCase() === last.toLowerCase());
+            if (exists) {
+                alert(first + ' ' + last + ' is already in the list.');
+                return;
+            }
+            PLAYERS.push({ first, last });
+            saveAddedPlayers();
+            closeAddModal();
+            renderPlayers(document.getElementById('searchInput').value);
+            showStatus(first + ' ' + last + ' added!', 'success');
+        }
+
         // Load saved data
         function loadData() {
+            loadAddedPlayers();
             const saved = localStorage.getItem('tryoutData');
             if (saved) playerData = JSON.parse(saved);
             const savedUrl = localStorage.getItem('scriptUrl');
@@ -654,6 +760,10 @@
 
         document.getElementById('modalOverlay').addEventListener('click', (e) => {
             if (e.target === document.getElementById('modalOverlay')) closeModal();
+        });
+
+        document.getElementById('addModalOverlay').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('addModalOverlay')) closeAddModal();
         });
 
         loadData();
